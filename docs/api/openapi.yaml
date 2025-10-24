@@ -1,0 +1,843 @@
+openapi: 3.0.3
+info:
+  title: Octagon Capital API
+  description: |
+    Comprehensive API documentation for the Octagon Capital AI-powered crypto investment platform.
+
+    ## Overview
+    Octagon Capital is a premium AI-powered cryptocurrency investment platform that provides institutional-grade portfolio management, risk analytics, and automated rebalancing tools.
+
+    ## Authentication
+    All API endpoints require authentication using NextAuth sessions. Include the session cookie in your requests.
+
+    ## Rate Limiting
+    API endpoints are rate-limited to prevent abuse. Contact support for higher limits.
+
+    ## Support
+    For API support or feature requests, please contact our development team.
+  version: 1.0.0
+  contact:
+    name: Octagon Capital API Support
+    email: api@octagon.capital
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.octagon.capital/v1
+    description: Production server
+  - url: https://staging-api.octagon.capital/v1
+    description: Staging server
+  - url: http://localhost:3000/api
+    description: Development server
+
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: next-auth.session-token
+      description: NextAuth session cookie for authentication
+
+  schemas:
+    Asset:
+      type: object
+      required:
+        - id
+        - symbol
+        - name
+        - amount
+        - avgBuyPrice
+        - portfolioId
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique asset identifier
+        symbol:
+          type: string
+          maxLength: 10
+          description: Asset trading symbol (e.g., AAPL, GOOGL)
+        name:
+          type: string
+          maxLength: 255
+          description: Full asset name
+        amount:
+          type: number
+          minimum: 0
+          description: Quantity of asset owned
+        avgBuyPrice:
+          type: number
+          minimum: 0
+          description: Average purchase price per unit
+        portfolioId:
+          type: string
+          format: uuid
+          description: Associated portfolio ID
+        createdAt:
+          type: string
+          format: date-time
+          description: Asset creation timestamp
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+
+    Portfolio:
+      type: object
+      required:
+        - id
+        - name
+        - userId
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique portfolio identifier
+        name:
+          type: string
+          maxLength: 100
+          description: Portfolio display name
+        description:
+          type: string
+          maxLength: 500
+          description: Portfolio description
+        userId:
+          type: string
+          format: uuid
+          description: Owner user ID
+        totalValue:
+          type: number
+          minimum: 0
+          description: Current total portfolio value
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Asset'
+
+    RiskMetrics:
+      type: object
+      properties:
+        sharpeRatio:
+          type: number
+          description: Sharpe ratio (risk-adjusted return)
+        sortinoRatio:
+          type: number
+          description: Sortino ratio (downside risk-adjusted return)
+        beta:
+          type: number
+          description: Portfolio beta (market sensitivity)
+        alpha:
+          type: number
+          description: Jensen's alpha (excess return vs benchmark)
+        volatility:
+          type: number
+          description: Portfolio volatility (standard deviation)
+        maxDrawdown:
+          type: number
+          description: Maximum drawdown percentage
+        var95:
+          type: number
+          description: Value at Risk (95% confidence level)
+        expectedReturn:
+          type: number
+          description: Expected annual return
+        calculatedAt:
+          type: string
+          format: date-time
+          description: Calculation timestamp
+
+    PerformanceAttribution:
+      type: object
+      properties:
+        assetContributions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetContribution'
+        sectorContributions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SectorContribution'
+        totalReturn:
+          type: number
+          description: Total portfolio return
+        benchmarkReturn:
+          type: number
+          description: Benchmark return
+        activeReturn:
+          type: number
+          description: Active return vs benchmark
+        allocationEffect:
+          type: number
+          description: Allocation effect contribution
+        selectionEffect:
+          type: number
+          description: Selection effect contribution
+        interactionEffect:
+          type: number
+          description: Interaction effect contribution
+
+    AssetContribution:
+      type: object
+      properties:
+        symbol:
+          type: string
+          description: Asset symbol
+        name:
+          type: string
+          description: Asset name
+        weight:
+          type: number
+          description: Portfolio weight
+        return:
+          type: number
+          description: Asset return
+        contribution:
+          type: number
+          description: Return contribution to portfolio
+        benchmarkWeight:
+          type: number
+          description: Benchmark weight
+        benchmarkReturn:
+          type: number
+          description: Benchmark return
+
+    SectorContribution:
+      type: object
+      properties:
+        sector:
+          type: string
+          description: Sector name
+        weight:
+          type: number
+          description: Portfolio weight
+        return:
+          type: number
+          description: Sector return
+        contribution:
+          type: number
+          description: Return contribution to portfolio
+        benchmarkWeight:
+          type: number
+          description: Benchmark weight
+        benchmarkReturn:
+          type: number
+          description: Benchmark return
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+        details:
+          type: object
+          description: Additional error details
+
+paths:
+  /portfolio:
+    get:
+      summary: Get user's portfolios
+      description: |
+        Retrieve all portfolios for the authenticated user.
+
+        Returns portfolio metadata including total values and asset counts.
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Portfolios retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  portfolios:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Portfolio'
+                  totalValue:
+                    type: number
+                    description: Combined value of all portfolios
+        '401':
+          description: Unauthorized - User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      summary: Create new portfolio
+      description: |
+        Create a new investment portfolio for the authenticated user.
+
+        The portfolio will be initialized as empty and ready for asset additions.
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                  description: Portfolio name
+                description:
+                  type: string
+                  maxLength: 500
+                  description: Portfolio description (optional)
+      responses:
+        '201':
+          description: Portfolio created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /portfolio/{portfolioId}:
+    parameters:
+      - name: portfolioId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Portfolio ID
+
+    get:
+      summary: Get portfolio details
+      description: |
+        Retrieve detailed information about a specific portfolio including all assets and current values.
+
+        Calculates real-time portfolio metrics and asset allocation percentages.
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: Portfolio details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+        '404':
+          description: Portfolio not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden - Portfolio doesn't belong to user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      summary: Update portfolio
+      description: |
+        Update portfolio metadata including name and description.
+
+        Note: This endpoint only updates portfolio information, not asset holdings.
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                description:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Portfolio updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Portfolio'
+        '404':
+          description: Portfolio not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Delete portfolio
+      description: |
+        Permanently delete a portfolio and all associated assets.
+
+        **Warning**: This action cannot be undone. All portfolio data will be lost.
+      security:
+        - sessionAuth: []
+      responses:
+        '204':
+          description: Portfolio deleted successfully
+        '404':
+          description: Portfolio not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /assets:
+    get:
+      summary: Get portfolio assets
+      description: |
+        Retrieve all assets across the user's portfolios with current market values.
+
+        Assets are automatically valued using real-time market data when available.
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: portfolioId
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter assets by specific portfolio (optional)
+      responses:
+        '200':
+          description: Assets retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Asset'
+                  totalValue:
+                    type: number
+                    description: Combined value of all assets
+                  assetCount:
+                    type: integer
+                    description: Number of unique assets
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      summary: Add new asset
+      description: |
+        Add a new asset to a portfolio with specified quantity and purchase price.
+
+        The system will validate the asset symbol and calculate portfolio impact.
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - symbol
+                - name
+                - amount
+                - avgBuyPrice
+                - portfolioId
+              properties:
+                symbol:
+                  type: string
+                  maxLength: 10
+                  description: Asset trading symbol
+                name:
+                  type: string
+                  maxLength: 255
+                  description: Asset name
+                amount:
+                  type: number
+                  minimum: 0
+                  description: Quantity to add
+                avgBuyPrice:
+                  type: number
+                  minimum: 0
+                  description: Average purchase price
+                portfolioId:
+                  type: string
+                  format: uuid
+                  description: Target portfolio ID
+      responses:
+        '201':
+          description: Asset added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '400':
+          description: Invalid asset data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /assets/{assetId}:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Asset ID
+
+    put:
+      summary: Update asset
+      description: |
+        Update an existing asset's quantity or average purchase price.
+
+        Useful for recording additional purchases or sales.
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: number
+                  minimum: 0
+                  description: New total quantity
+                avgBuyPrice:
+                  type: number
+                  minimum: 0
+                  description: New average purchase price
+      responses:
+        '200':
+          description: Asset updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+        '404':
+          description: Asset not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Remove asset
+      description: |
+        Remove an asset from the portfolio.
+
+        **Warning**: This action cannot be undone.
+      security:
+        - sessionAuth: []
+      responses:
+        '204':
+          description: Asset removed successfully
+        '404':
+          description: Asset not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /portfolio/rebalance:
+    post:
+      summary: Calculate rebalancing recommendations
+      description: |
+        Generate intelligent rebalancing suggestions based on target allocations and current holdings.
+
+        The system analyzes portfolio drift and provides specific buy/sell recommendations to achieve target allocation.
+      security:
+        - sessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - portfolioId
+                - targetAllocations
+              properties:
+                portfolioId:
+                  type: string
+                  format: uuid
+                  description: Portfolio to rebalance
+                targetAllocations:
+                  type: object
+                  description: Target allocation percentages by asset symbol
+                  additionalProperties:
+                    type: number
+                    minimum: 0
+                    maximum: 1
+                    description: Target allocation percentage (0-1)
+                maxTradeSize:
+                  type: number
+                  minimum: 0
+                  description: Maximum trade size as percentage of portfolio (optional)
+      responses:
+        '200':
+          description: Rebalancing recommendations generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recommendations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                          description: Asset symbol
+                        action:
+                          type: string
+                          enum: [buy, sell]
+                          description: Recommended action
+                        currentWeight:
+                          type: number
+                          description: Current portfolio weight
+                        targetWeight:
+                          type: number
+                          description: Target portfolio weight
+                        amount:
+                          type: number
+                          description: Quantity to trade
+                        value:
+                          type: number
+                          description: Trade value in base currency
+                  portfolioValue:
+                    type: number
+                    description: Current portfolio value
+                  drift:
+                    type: number
+                    description: Portfolio drift percentage
+        '400':
+          description: Invalid rebalancing parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /portfolio/analytics:
+    get:
+      summary: Get advanced portfolio analytics
+      description: |
+        Retrieve comprehensive risk metrics and performance attribution for the user's portfolio.
+
+        Calculates advanced metrics including Sharpe ratio, beta, alpha, and Brinson-Fachler performance attribution.
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [1D, 1W, 1M, 3M, 6M, 1Y, ALL]
+            default: 1M
+          description: Analysis period
+        - name: benchmark
+          in: query
+          schema:
+            type: string
+            default: SPY
+          description: Benchmark symbol for comparison
+      responses:
+        '200':
+          description: Analytics calculated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  riskMetrics:
+                    $ref: '#/components/schemas/RiskMetrics'
+                  performanceAttribution:
+                    $ref: '#/components/schemas/PerformanceAttribution'
+                  portfolioSnapshot:
+                    type: object
+                    description: Current portfolio state
+                  marketData:
+                    type: array
+                    items:
+                      type: object
+                      description: Market data for portfolio assets
+                  calculatedAt:
+                    type: string
+                    format: date-time
+                    description: Analytics calculation timestamp
+        '404':
+          description: No portfolio data found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /market/prices:
+    get:
+      summary: Get real-time market prices
+      description: |
+        Retrieve current market prices for specified symbols.
+
+        Returns real-time pricing data from integrated market data providers.
+      parameters:
+        - name: symbols
+          in: query
+          schema:
+            type: string
+          description: Comma-separated list of asset symbols (e.g., "AAPL,GOOGL,MSFT")
+        - name: exchange
+          in: query
+          schema:
+            type: string
+            enum: [NASDAQ, NYSE, CRYPTO]
+            default: NASDAQ
+          description: Exchange or market type
+      responses:
+        '200':
+          description: Market prices retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prices:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                        price:
+                          type: number
+                        change:
+                          type: number
+                        changePercent:
+                          type: number
+                        volume:
+                          type: number
+                        lastUpdated:
+                          type: string
+                          format: date-time
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          description: Invalid symbol format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/providers:
+    get:
+      summary: Get available authentication providers
+      description: |
+        Retrieve list of available authentication methods.
+
+        Returns OAuth providers and credential authentication options.
+      responses:
+        '200':
+          description: Authentication providers retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        type:
+                          type: string
+                          enum: [oauth, credentials]
+
+  /user/profile:
+    get:
+      summary: Get user profile
+      description: |
+        Retrieve the authenticated user's profile information.
+
+        Returns user preferences, settings, and account details.
+      security:
+        - sessionAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  email:
+                    type: string
+                    format: email
+                  name:
+                    type: string
+                  image:
+                    type: string
+                    format: uri
+                  preferences:
+                    type: object
+                    description: User preferences and settings
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
